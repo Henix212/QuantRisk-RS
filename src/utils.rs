@@ -82,10 +82,30 @@ pub fn check_non_empty_mat(m: &MatF, name: &str) -> Result<()> {
 }
 
 /// Ensure a count-like argument (e.g. simulation paths) is strictly positive.
-pub fn check_positive_usize(n: u64) -> Result<()> {
+pub fn check_positive_usize(n: u64, name: &str) -> Result<()> {
     if n == 0 {
         return Err(QuantRiskError::InvalidArgument(format!(
-            "Invalid usize argument"
+            "Invalid usize argument : {name}"
+        )));
+    }
+    Ok(())
+}
+
+/// Ensure a floating-point argument (e.g. volatility) is strictly positive.
+pub fn check_positive_f64(x: f64, name: &str) -> Result<()> {
+    if !(x > 0.0) {
+        return Err(QuantRiskError::InvalidArgument(format!(
+            "Invalid f64 argument : {name}"
+        )));
+    }
+    Ok(())
+}
+
+/// Ensure two vectors have the same len if it should be the case
+pub fn check_equal_len_vector(vec1: &VecF, vec2: &VecF) -> Result<()> {
+    if vec1.len() != vec2.len() {
+        return Err(QuantRiskError::InvalidArgument(format!(
+            "The vectors have different length"
         )));
     }
     Ok(())

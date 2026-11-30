@@ -4,7 +4,7 @@ use quantrisk_rs::constant::TRADING_DAYS;
 use quantrisk_rs::types::{MatF, QuantRiskError, VecF};
 use quantrisk_rs::utils::{
     annualize_cov, annualize_mean, annualize_vol, check_confidence_level, check_len,
-    check_non_empty_mat, check_non_empty_vec, check_positive_usize, check_square,
+    check_non_empty_mat, check_non_empty_vec, check_positive_f64, check_positive_usize, check_square,
     check_weights_cov, ensure_spd,
 };
 
@@ -131,13 +131,30 @@ fn check_non_empty_mat_zero_cols() {
 
 #[test]
 fn check_positive_usize_ok() {
-    assert!(matches!(check_positive_usize(1), Ok(())));
+    assert!(matches!(check_positive_usize(1,"test"), Ok(())));
 }
 
 #[test]
 fn check_positive_usize_mismatch() {
     assert!(matches!(
-        check_positive_usize(0),
+        check_positive_usize(0,"test"),
+        Err(QuantRiskError::InvalidArgument(_))
+    ));
+}
+
+#[test]
+fn check_positive_f64_ok() {
+    assert!(matches!(check_positive_f64(1.0, "test"), Ok(())));
+}
+
+#[test]
+fn check_positive_f64_mismatch() {
+    assert!(matches!(
+        check_positive_f64(0.0, "test"),
+        Err(QuantRiskError::InvalidArgument(_))
+    ));
+    assert!(matches!(
+        check_positive_f64(-1.0, "test"),
         Err(QuantRiskError::InvalidArgument(_))
     ));
 }
