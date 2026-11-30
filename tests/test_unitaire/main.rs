@@ -1,4 +1,5 @@
 //! Unit-style integration tests (public crate API).
 
-mod utils_test;
+mod risk_test;
 mod stats_test;
+mod utils_test;

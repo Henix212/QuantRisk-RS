@@ -43,6 +43,81 @@ pub fn portfolio_vol(
     risk::portfolio_vol(&w, &sigma).map_err(Into::into)
 }
 
+/// Historical VaR and CVaR as `(var, cvar)` positive-loss figures.
+#[pyfunction]
+pub fn historical_var_cvar(
+    returns: PyReadonlyArray1<'_, f64>,
+    confidence_level: f64,
+) -> PyResult<(f64, f64)> {
+    let r = to_vecf(&returns);
+    risk::historical_var_cvar(&r, confidence_level).map_err(Into::into)
+}
+
+/// Parametric (Gaussian) VaR and CVaR as `(var, cvar)` positive-loss figures.
+#[pyfunction]
+pub fn parametric_var_cvar(mean: f64, vol: f64, confidence_level: f64) -> PyResult<(f64, f64)> {
+    risk::parametric_var_cvar(mean, vol, confidence_level).map_err(Into::into)
+}
+
+/// Marginal contribution to risk: \(\Sigma w / \sigma\).
+#[pyfunction]
+pub fn marginal_contribution_risk<'py>(
+    py: Python<'py>,
+    weights: PyReadonlyArray1<'_, f64>,
+    cov: PyReadonlyArray2<'_, f64>,
+    vol: f64,
+) -> PyResult<Bound<'py, PyArray1<f64>>> {
+    let w = to_vecf(&weights);
+    let sigma = to_matf(&cov);
+    let mcr = risk::marginal_contribution_risk(&w, &sigma, vol).map_err(Into::<PyErr>::into)?;
+    Ok(mcr.as_slice().to_pyarray(py))
+}
+
+/// Component contribution to risk: \(w \odot \mathrm{MCR}\).
+#[pyfunction]
+pub fn component_contribution_risk<'py>(
+    py: Python<'py>,
+    weights: PyReadonlyArray1<'_, f64>,
+    mcr: PyReadonlyArray1<'_, f64>,
+) -> PyResult<Bound<'py, PyArray1<f64>>> {
+    let w = to_vecf(&weights);
+    let m = to_vecf(&mcr);
+    let ccr = risk::component_contribution_risk(&w, &m).map_err(Into::<PyErr>::into)?;
+    Ok(ccr.as_slice().to_pyarray(py))
+}
+
+/// Maximum drawdown (positive) from a periodic return series.
+#[pyfunction]
+pub fn max_drawdown(returns: PyReadonlyArray1<'_, f64>) -> PyResult<f64> {
+    let r = to_vecf(&returns);
+    risk::max_drawdown(&r).map_err(Into::into)
+}
+
+/// Downside deviation versus `target` (often 0).
+#[pyfunction]
+pub fn downside_deviation(returns: PyReadonlyArray1<'_, f64>, target: f64) -> PyResult<f64> {
+    let r = to_vecf(&returns);
+    risk::downside_deviation(&r, target).map_err(Into::into)
+}
+
+/// Annualized Sharpe ratio (risk-free = 0) from periodic mean and vol.
+#[pyfunction]
+pub fn sharpe_ratio(mean_return: f64, vol: f64) -> PyResult<f64> {
+    risk::sharpe_ratio(mean_return, vol).map_err(Into::into)
+}
+
+/// Annualized Sortino ratio from periodic mean and downside vol.
+#[pyfunction]
+pub fn sortino_ratio(mean_return: f64, downside_vol: f64) -> PyResult<f64> {
+    risk::sortino_ratio(mean_return, downside_vol).map_err(Into::into)
+}
+
+/// Annualized Calmar ratio from periodic mean and positive max drawdown.
+#[pyfunction]
+pub fn calmar_ratio(mean_return: f64, max_dd: f64) -> PyResult<f64> {
+    risk::calmar_ratio(mean_return, max_dd).map_err(Into::into)
+}
+
 /// Echo helpers used to verify NumPy ↔ nalgebra round-trips in smoke tests.
 #[pyfunction]
 pub fn echo_vector<'py>(
