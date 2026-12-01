@@ -1,0 +1,3 @@
+# Used when present by some wrappers; prefer CLI flag as well:
+#   cargo llvm-cov --ignore-filename-regex "python\\.rs"
+ignore-filename-regex = ["python\\.rs"]

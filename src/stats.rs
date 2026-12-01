@@ -29,7 +29,8 @@ pub fn sample_covariance(returns: &MatF) -> Result<MatF> {
         ));
     }
 
-    let mu = mean_returns(returns)?;
+    // Non-empty already validated above ⇒ mean cannot fail.
+    let mu = returns.row_mean_tr();
     let n = returns.ncols();
     let mut centered = MatF::zeros(t, n);
     for j in 0..n {
@@ -78,7 +79,8 @@ pub fn ledoit_wolf_covariance(returns: &MatF) -> Result<MatF> {
         ));
     }
 
-    let mu = mean_returns(returns)?;
+    // Non-empty already validated above ⇒ mean cannot fail.
+    let mu = returns.row_mean_tr();
     let mut x = MatF::zeros(t, n);
     for j in 0..n {
         for i in 0..t {
@@ -119,6 +121,13 @@ pub fn ledoit_wolf_covariance(returns: &MatF) -> Result<MatF> {
     pi_hat /= t as f64;
 
     // Shrinkage intensity δ = (π̂ / d²) / T, clipped to a valid weight.
+    let shrinkage = lw_shrinkage(pi_hat, d2, t);
+
+    Ok(shrinkage * f + (1.0 - shrinkage) * s)
+}
+
+/// Ledoit–Wolf shrinkage weight from estimated π̂, ‖S−F‖²_F, and sample size.
+fn lw_shrinkage(pi_hat: f64, d2: f64, t: usize) -> f64 {
     let mut shrinkage = if d2 > 0.0 {
         (pi_hat / d2) / t as f64
     } else {
@@ -127,7 +136,11 @@ pub fn ledoit_wolf_covariance(returns: &MatF) -> Result<MatF> {
     if !shrinkage.is_finite() {
         shrinkage = 1.0;
     }
-    shrinkage = shrinkage.clamp(0.0, 1.0);
+    shrinkage.clamp(0.0, 1.0)
+}
 
-    Ok(shrinkage * f + (1.0 - shrinkage) * s)
+/// Test hook for shrinkage edge branches (not part of the public desk API).
+#[doc(hidden)]
+pub fn lw_shrinkage_for_test(pi_hat: f64, d2: f64, t: usize) -> f64 {
+    lw_shrinkage(pi_hat, d2, t)
 }

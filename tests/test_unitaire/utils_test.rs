@@ -163,7 +163,7 @@ fn check_positive_f64_mismatch() {
 fn annualize_mean_ok() {
     let daily = 0.001;
     let expected = (1.0_f64 + daily).powi(TRADING_DAYS as i32) - 1.0;
-    let got = annualize_mean(daily).unwrap();
+    let got = annualize_mean(daily);
     assert!((got - expected).abs() < 1e-12);
 }
 
@@ -171,7 +171,7 @@ fn annualize_mean_ok() {
 fn annualize_vol_ok() {
     let vol = 0.01;
     let expected = vol * (TRADING_DAYS as f64).sqrt();
-    let got = annualize_vol(vol).unwrap();
+    let got = annualize_vol(vol);
     assert!((got - expected).abs() < 1e-12);
 }
 

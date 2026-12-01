@@ -112,13 +112,13 @@ pub fn check_equal_len_vector(vec1: &VecF, vec2: &VecF) -> Result<()> {
 }
 
 /// Compound a daily mean return to an annual effective rate using [`TRADING_DAYS`].
-pub fn annualize_mean(daily_mean_return: f64) -> Result<f64> {
-    Ok((1.0 + daily_mean_return).powi(TRADING_DAYS as i32) - 1.0)
+pub fn annualize_mean(daily_mean_return: f64) -> f64 {
+    (1.0 + daily_mean_return).powi(TRADING_DAYS as i32) - 1.0
 }
 
 /// Scale a daily volatility to an annual figure using [`TRADING_DAYS`].
-pub fn annualize_vol(vol: f64) -> Result<f64> {
-    Ok(vol * (TRADING_DAYS as f64).sqrt())
+pub fn annualize_vol(vol: f64) -> f64 {
+    vol * (TRADING_DAYS as f64).sqrt()
 }
 
 /// Scale a daily covariance matrix to an annual figure: `Σ_ann = Σ_daily × trading_days`.

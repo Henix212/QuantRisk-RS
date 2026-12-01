@@ -116,8 +116,8 @@ pub fn downside_deviation(returns: &VecF, target: f64) -> Result<f64> {
 /// [`annualize_mean`] / [`annualize_vol`].
 pub fn sharpe_ratio(mean_return: f64, vol: f64) -> Result<f64> {
     check_positive_f64(vol, "vol")?;
-    let mu_ann = annualize_mean(mean_return)?;
-    let sigma_ann = annualize_vol(vol)?;
+    let mu_ann = annualize_mean(mean_return);
+    let sigma_ann = annualize_vol(vol);
     Ok(mu_ann / sigma_ann)
 }
 
@@ -127,8 +127,8 @@ pub fn sharpe_ratio(mean_return: f64, vol: f64) -> Result<f64> {
 /// [`downside_deviation`].
 pub fn sortino_ratio(mean_return: f64, downside_vol: f64) -> Result<f64> {
     check_positive_f64(downside_vol, "downside_vol")?;
-    let mu_ann = annualize_mean(mean_return)?;
-    let dd_ann = annualize_vol(downside_vol)?;
+    let mu_ann = annualize_mean(mean_return);
+    let dd_ann = annualize_vol(downside_vol);
     Ok(mu_ann / dd_ann)
 }
 
@@ -137,7 +137,7 @@ pub fn sortino_ratio(mean_return: f64, downside_vol: f64) -> Result<f64> {
 /// `mean_return` is periodic; `max_dd` is the positive max drawdown (not annualized).
 pub fn calmar_ratio(mean_return: f64, max_dd: f64) -> Result<f64> {
     check_positive_f64(max_dd, "max_drawdown")?;
-    let mu_ann = annualize_mean(mean_return)?;
+    let mu_ann = annualize_mean(mean_return);
     Ok(mu_ann / max_dd)
 }
 
@@ -199,4 +199,10 @@ fn norm_inv(p: f64) -> f64 {
     let q = (-2.0 * (1.0 - p).ln()).sqrt();
     -(((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
         / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0)
+}
+
+/// Test hook for Acklam edge branches (not part of the public desk API).
+#[doc(hidden)]
+pub fn norm_inv_for_test(p: f64) -> f64 {
+    norm_inv(p)
 }

@@ -1,7 +1,8 @@
 //! Tests for `quantrisk_rs::stats` (means, sample cov/corr, Ledoit–Wolf).
 
 use quantrisk_rs::stats::{
-    ledoit_wolf_covariance, mean_returns, sample_correlation, sample_covariance,
+    ledoit_wolf_covariance, lw_shrinkage_for_test, mean_returns, sample_correlation,
+    sample_covariance,
 };
 use quantrisk_rs::types::{MatF, QuantRiskError};
 
@@ -53,6 +54,15 @@ fn sample_covariance_too_few_rows_err() {
 }
 
 #[test]
+fn sample_covariance_empty_matrix_err() {
+    let mat = MatF::zeros(0, 2);
+    assert!(matches!(
+        sample_covariance(&mat),
+        Err(QuantRiskError::InvalidArgument(_))
+    ));
+}
+
+#[test]
 fn sample_correlation_ok() {
     let mat = demo_returns();
     let corr = sample_correlation(&mat).unwrap();
@@ -84,3 +94,51 @@ fn ledoit_wolf_covariance_too_few_rows_err() {
         Err(QuantRiskError::InvalidArgument(_))
     ));
 }
+
+#[test]
+fn ledoit_wolf_covariance_empty_matrix_err() {
+    let mat = MatF::zeros(0, 2);
+    assert!(matches!(
+        ledoit_wolf_covariance(&mat),
+        Err(QuantRiskError::InvalidArgument(_))
+    ));
+}
+
+#[test]
+fn sample_correlation_propagates_cov_err() {
+    let mat = MatF::from_row_slice(1, 2, &[1.0, 2.0]);
+    assert!(matches!(
+        sample_correlation(&mat),
+        Err(QuantRiskError::InvalidArgument(_))
+    ));
+}
+
+#[test]
+fn sample_correlation_zero_variance_column() {
+    // Col0 constant → denom 0 on off-diagonals involving that col.
+    let mat = MatF::from_row_slice(3, 2, &[1.0, 0.0, 1.0, 1.0, 1.0, 2.0]);
+    let corr = sample_correlation(&mat).unwrap();
+    assert!((corr[(0, 0)] - 1.0).abs() < 1e-12);
+    assert!((corr[(1, 1)] - 1.0).abs() < 1e-12);
+    assert_eq!(corr[(0, 1)], 0.0);
+    assert_eq!(corr[(1, 0)], 0.0);
+}
+
+#[test]
+fn ledoit_wolf_d2_zero_single_asset() {
+    // N=1 ⇒ S = F ⇒ d2 = 0 ⇒ shrinkage defaults to 1.
+    let mat = MatF::from_row_slice(3, 1, &[0.1, -0.2, 0.05]);
+    let lw = ledoit_wolf_covariance(&mat).unwrap();
+    assert_eq!(lw.nrows(), 1);
+    assert!(lw[(0, 0)].is_finite());
+}
+
+#[test]
+fn lw_shrinkage_edges() {
+    assert_eq!(lw_shrinkage_for_test(1.0, 0.0, 10), 1.0);
+    assert_eq!(lw_shrinkage_for_test(f64::INFINITY, 1.0, 10), 1.0);
+    assert_eq!(lw_shrinkage_for_test(f64::NAN, 1.0, 10), 1.0);
+    assert_eq!(lw_shrinkage_for_test(2.0, 1.0, 2), 1.0);
+    assert!((lw_shrinkage_for_test(1.0, 1.0, 4) - 0.25).abs() < 1e-12);
+}
+

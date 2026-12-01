@@ -134,3 +134,22 @@ pub fn echo_matrix<'py>(
 ) -> Bound<'py, PyArray2<f64>> {
     to_matf(&values).to_pyarray(py)
 }
+
+/// Register all `#[pyfunction]` exports on the extension module.
+pub fn register_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_function(wrap_pyfunction!(ping, m)?)?;
+    m.add_function(wrap_pyfunction!(fail_demo, m)?)?;
+    m.add_function(wrap_pyfunction!(portfolio_vol, m)?)?;
+    m.add_function(wrap_pyfunction!(historical_var_cvar, m)?)?;
+    m.add_function(wrap_pyfunction!(parametric_var_cvar, m)?)?;
+    m.add_function(wrap_pyfunction!(marginal_contribution_risk, m)?)?;
+    m.add_function(wrap_pyfunction!(component_contribution_risk, m)?)?;
+    m.add_function(wrap_pyfunction!(max_drawdown, m)?)?;
+    m.add_function(wrap_pyfunction!(downside_deviation, m)?)?;
+    m.add_function(wrap_pyfunction!(sharpe_ratio, m)?)?;
+    m.add_function(wrap_pyfunction!(sortino_ratio, m)?)?;
+    m.add_function(wrap_pyfunction!(calmar_ratio, m)?)?;
+    m.add_function(wrap_pyfunction!(echo_vector, m)?)?;
+    m.add_function(wrap_pyfunction!(echo_matrix, m)?)?;
+    Ok(())
+}
