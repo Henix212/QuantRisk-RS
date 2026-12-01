@@ -8,7 +8,11 @@ version = "0.1.0"
 description = "High-performance risk, research & execution engine — Rust core, Python API"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-dependencies = ["numpy>=1.20"]
+dependencies = [
+    "ipykernel>=7.3.0",
+    "maturin>=1.16.0",
+    "numpy>=1.20",
+]
 
 [tool.maturin]
 features = ["pyo3/extension-module"]
