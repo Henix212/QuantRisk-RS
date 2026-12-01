@@ -2,6 +2,7 @@
 //!
 //! Keep pure numerics in other modules; this file only bridges to Python.
 
+use crate::monte_carlo;
 use crate::risk;
 use crate::types::{MatF, QuantRiskError, VecF};
 use numpy::{PyArray1, PyArray2, PyReadonlyArray1, PyReadonlyArray2, ToPyArray};
@@ -57,6 +58,22 @@ pub fn historical_var_cvar(
 #[pyfunction]
 pub fn parametric_var_cvar(mean: f64, vol: f64, confidence_level: f64) -> PyResult<(f64, f64)> {
     risk::parametric_var_cvar(mean, vol, confidence_level).map_err(Into::into)
+}
+
+/// Monte Carlo (Gaussian Cholesky) VaR and CVaR as `(var, cvar)` positive-loss figures.
+#[pyfunction]
+pub fn monte_carlo_var_cvar(
+    weights: PyReadonlyArray1<'_, f64>,
+    mu: PyReadonlyArray1<'_, f64>,
+    cov: PyReadonlyArray2<'_, f64>,
+    n_simulations: usize,
+    confidence_level: f64,
+) -> PyResult<(f64, f64)> {
+    let w = to_vecf(&weights);
+    let m = to_vecf(&mu);
+    let sigma = to_matf(&cov);
+    monte_carlo::monte_carlo_var_cvar(&w, &m, &sigma, n_simulations, confidence_level)
+        .map_err(Into::into)
 }
 
 /// Marginal contribution to risk: \(\Sigma w / \sigma\).
@@ -142,6 +159,7 @@ pub fn register_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(portfolio_vol, m)?)?;
     m.add_function(wrap_pyfunction!(historical_var_cvar, m)?)?;
     m.add_function(wrap_pyfunction!(parametric_var_cvar, m)?)?;
+    m.add_function(wrap_pyfunction!(monte_carlo_var_cvar, m)?)?;
     m.add_function(wrap_pyfunction!(marginal_contribution_risk, m)?)?;
     m.add_function(wrap_pyfunction!(component_contribution_risk, m)?)?;
     m.add_function(wrap_pyfunction!(max_drawdown, m)?)?;
