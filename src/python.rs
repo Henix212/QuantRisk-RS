@@ -4,6 +4,7 @@
 
 use crate::backtest;
 use crate::monte_carlo;
+use crate::portfolio::markowitz;
 use crate::risk;
 use crate::types::{MatF, QuantRiskError, VecF};
 use numpy::{PyArray1, PyArray2, PyReadonlyArray1, PyReadonlyArray2, ToPyArray};
@@ -137,6 +138,30 @@ pub fn calmar_ratio(mean_return: f64, max_dd: f64) -> PyResult<f64> {
     risk::calmar_ratio(mean_return, max_dd).map_err(Into::into)
 }
 
+/// Global minimum-variance weights (fully invested, closed-form).
+#[pyfunction]
+pub fn global_min_variance<'py>(
+    py: Python<'py>,
+    cov: PyReadonlyArray2<'_, f64>,
+) -> PyResult<Bound<'py, PyArray1<f64>>> {
+    let sigma = to_matf(&cov);
+    let w = markowitz::global_min_variance(&sigma).map_err(Into::<PyErr>::into)?;
+    Ok(w.as_slice().to_pyarray(py))
+}
+
+/// Max-Sharpe / tangency weights (rf = 0, fully invested, closed-form).
+#[pyfunction]
+pub fn max_sharpe<'py>(
+    py: Python<'py>,
+    mu: PyReadonlyArray1<'_, f64>,
+    cov: PyReadonlyArray2<'_, f64>,
+) -> PyResult<Bound<'py, PyArray1<f64>>> {
+    let m = to_vecf(&mu);
+    let sigma = to_matf(&cov);
+    let w = markowitz::max_sharpe(&m, &sigma).map_err(Into::<PyErr>::into)?;
+    Ok(w.as_slice().to_pyarray(py))
+}
+
 /// Walk-forward backtest with linear transaction costs (bps).
 ///
 /// Returns a dict with NumPy arrays `pnl`, `turnover`, `costs` (each length T).
@@ -203,6 +228,8 @@ pub fn register_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(sharpe_ratio, m)?)?;
     m.add_function(wrap_pyfunction!(sortino_ratio, m)?)?;
     m.add_function(wrap_pyfunction!(calmar_ratio, m)?)?;
+    m.add_function(wrap_pyfunction!(global_min_variance, m)?)?;
+    m.add_function(wrap_pyfunction!(max_sharpe, m)?)?;
     m.add_function(wrap_pyfunction!(walk_forward, m)?)?;
     m.add_function(wrap_pyfunction!(echo_vector, m)?)?;
     m.add_function(wrap_pyfunction!(echo_matrix, m)?)?;
