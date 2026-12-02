@@ -2,11 +2,13 @@
 //!
 //! Keep pure numerics in other modules; this file only bridges to Python.
 
+use crate::backtest;
 use crate::monte_carlo;
 use crate::risk;
 use crate::types::{MatF, QuantRiskError, VecF};
 use numpy::{PyArray1, PyArray2, PyReadonlyArray1, PyReadonlyArray2, ToPyArray};
 use pyo3::prelude::*;
+use pyo3::types::PyDict;
 
 /// Copy a 1-D NumPy array into an owned [`VecF`].
 pub fn to_vecf(arr: &PyReadonlyArray1<'_, f64>) -> VecF {
@@ -135,6 +137,40 @@ pub fn calmar_ratio(mean_return: f64, max_dd: f64) -> PyResult<f64> {
     risk::calmar_ratio(mean_return, max_dd).map_err(Into::into)
 }
 
+/// Walk-forward backtest with linear transaction costs (bps).
+///
+/// Returns a dict with NumPy arrays `pnl`, `turnover`, `costs` (each length T).
+#[pyfunction]
+pub fn walk_forward<'py>(
+    py: Python<'py>,
+    returns: PyReadonlyArray2<'_, f64>,
+    weights_schedule: PyReadonlyArray2<'_, f64>,
+    rebalance_index: PyReadonlyArray1<'_, i64>,
+    cost_bps: f64,
+) -> PyResult<Bound<'py, PyDict>> {
+    let r = to_matf(&returns);
+    let w = to_matf(&weights_schedule);
+    let idx: Vec<usize> = rebalance_index
+        .as_array()
+        .iter()
+        .map(|&i| {
+            if i < 0 {
+                Err(QuantRiskError::InvalidArgument(
+                    "rebalance_index entries must be non-negative".into(),
+                ))
+            } else {
+                Ok(i as usize)
+            }
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let out = backtest::walk_forward(&r, &w, &idx, cost_bps).map_err(Into::<PyErr>::into)?;
+    let dict = PyDict::new(py);
+    dict.set_item("pnl", out.pnl.as_slice().to_pyarray(py))?;
+    dict.set_item("turnover", out.turnover.as_slice().to_pyarray(py))?;
+    dict.set_item("costs", out.costs.as_slice().to_pyarray(py))?;
+    Ok(dict)
+}
+
 /// Echo helpers used to verify NumPy ↔ nalgebra round-trips in smoke tests.
 #[pyfunction]
 pub fn echo_vector<'py>(
@@ -167,6 +203,7 @@ pub fn register_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(sharpe_ratio, m)?)?;
     m.add_function(wrap_pyfunction!(sortino_ratio, m)?)?;
     m.add_function(wrap_pyfunction!(calmar_ratio, m)?)?;
+    m.add_function(wrap_pyfunction!(walk_forward, m)?)?;
     m.add_function(wrap_pyfunction!(echo_vector, m)?)?;
     m.add_function(wrap_pyfunction!(echo_matrix, m)?)?;
     Ok(())
