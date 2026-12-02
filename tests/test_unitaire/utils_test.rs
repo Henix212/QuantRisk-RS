@@ -7,7 +7,7 @@ use quantrisk_rs::utils::{
     check_equal_len_vector, check_indices_in_range, check_len, check_non_empty_mat,
     check_non_empty_slice, check_non_empty_vec, check_non_negative_f64, check_positive_f64,
     check_positive_usize, check_slice_len, check_square, check_weights_cov, ensure_spd,
-    normalize_weights, solve_spd,
+    check_shape, inv_spd, normalize_weights, project_simplex, solve_spd,
 };
 
 #[test]
@@ -360,5 +360,52 @@ fn normalize_weights_empty() {
     assert!(matches!(
         normalize_weights(&w),
         Err(QuantRiskError::InvalidArgument(_))
+    ));
+}
+
+#[test]
+fn inv_spd_ok() {
+    let cov = MatF::from_row_slice(2, 2, &[2.0, 0.0, 0.0, 0.5]);
+    let inv = inv_spd(&cov).unwrap();
+    assert!((inv[(0, 0)] - 0.5).abs() < 1e-12);
+    assert!((inv[(1, 1)] - 2.0).abs() < 1e-12);
+    assert!(inv[(0, 1)].abs() < 1e-12);
+}
+
+#[test]
+fn inv_spd_not_spd() {
+    let cov = MatF::from_row_slice(2, 2, &[1.0, 2.0, 0.0, 1.0]);
+    assert!(matches!(inv_spd(&cov), Err(QuantRiskError::NotSpd)));
+}
+
+#[test]
+fn project_simplex_ok() {
+    let v = VecF::from_vec(vec![0.2, 0.5, 0.7]);
+    let w = project_simplex(&v).unwrap();
+    assert!((w.sum() - 1.0).abs() < 1e-12);
+    assert!(w.iter().all(|&x| x >= -1e-12));
+}
+
+#[test]
+fn project_simplex_already_on_simplex() {
+    let v = VecF::from_vec(vec![0.25, 0.25, 0.5]);
+    let w = project_simplex(&v).unwrap();
+    assert!((w[0] - 0.25).abs() < 1e-12);
+    assert!((w[1] - 0.25).abs() < 1e-12);
+    assert!((w[2] - 0.5).abs() < 1e-12);
+}
+
+#[test]
+fn check_shape_ok() {
+    let m = MatF::zeros(2, 3);
+    assert!(matches!(check_shape(&m, 2, 3, "P"), Ok(())));
+}
+
+#[test]
+fn check_shape_mismatch() {
+    let m = MatF::zeros(2, 3);
+    assert!(matches!(
+        check_shape(&m, 3, 2, "P"),
+        Err(QuantRiskError::DimensionMismatch { .. })
     ));
 }
