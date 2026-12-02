@@ -3,6 +3,7 @@
 //! Keep pure numerics in other modules; this file only bridges to Python.
 
 use crate::backtest;
+use crate::execution;
 use crate::monte_carlo;
 use crate::portfolio::black_litterman;
 use crate::portfolio::markowitz;
@@ -251,6 +252,39 @@ pub fn min_cvar<'py>(
     Ok(w.as_slice().to_pyarray(py))
 }
 
+/// Linear temporary impact: \(\eta\,|q|\).
+#[pyfunction]
+pub fn linear_impact(qty: f64, eta: f64) -> PyResult<f64> {
+    execution::linear_impact(qty, eta).map_err(Into::into)
+}
+
+/// Square-root temporary impact: \(\eta\,\sigma\,\mathrm{sign}(q)\,\sqrt{|q|/\mathrm{ADV}}\).
+#[pyfunction]
+pub fn sqrt_impact(qty: f64, eta: f64, vol: f64, adv: f64) -> PyResult<f64> {
+    execution::sqrt_impact(qty, eta, vol, adv).map_err(Into::into)
+}
+
+/// Almgren–Chriss schedule as dict `inventory` (N+1) and `trades` (N).
+#[pyfunction]
+pub fn almgren_chriss<'py>(
+    py: Python<'py>,
+    x0: f64,
+    t_horizon: f64,
+    n_steps: usize,
+    sigma: f64,
+    eta: f64,
+    gamma: f64,
+    lambda: f64,
+) -> PyResult<Bound<'py, PyDict>> {
+    let (inventory, trades) =
+        execution::almgren_chriss(x0, t_horizon, n_steps, sigma, eta, gamma, lambda)
+            .map_err(Into::<PyErr>::into)?;
+    let dict = PyDict::new(py);
+    dict.set_item("inventory", inventory.as_slice().to_pyarray(py))?;
+    dict.set_item("trades", trades.as_slice().to_pyarray(py))?;
+    Ok(dict)
+}
+
 /// Walk-forward backtest with linear transaction costs (bps).
 ///
 /// Returns a dict with NumPy arrays `pnl`, `turnover`, `costs` (each length T).
@@ -324,6 +358,9 @@ pub fn register_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(black_litterman_returns, m)?)?;
     m.add_function(wrap_pyfunction!(black_litterman_max_sharpe, m)?)?;
     m.add_function(wrap_pyfunction!(min_cvar, m)?)?;
+    m.add_function(wrap_pyfunction!(linear_impact, m)?)?;
+    m.add_function(wrap_pyfunction!(sqrt_impact, m)?)?;
+    m.add_function(wrap_pyfunction!(almgren_chriss, m)?)?;
     m.add_function(wrap_pyfunction!(walk_forward, m)?)?;
     m.add_function(wrap_pyfunction!(echo_vector, m)?)?;
     m.add_function(wrap_pyfunction!(echo_matrix, m)?)?;
