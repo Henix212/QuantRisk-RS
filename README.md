@@ -70,13 +70,16 @@ Trade trajectory \(x_t\) minimizing expected cost + \(\lambda \cdot\) variance o
 
 ## Performance Benchmarks
 
-*Targets* on Apple M1 Pro (8 cores: 6P+2E) vs NumPy + SciPy (to be locked in `benches/`):
+Measured locally with `make bench` (Rust Criterion, release) and `make bench-py` (NumPy).  
+HTML summary: `make bench-html` → `target/bench-report/index.html`.
 
-| Task | Scale | Python | QuantRisk-RS | Speedup |
+| Task | Scale | NumPy | QuantRisk-RS (Criterion) | Speedup |
 | :--- | :--- | :---: | :---: | :---: |
-| Monte Carlo VaR / CVaR | 10 assets, 1M paths | 1,820 ms | 24.5 ms | **~74×** |
-| Walk-Forward Backtest | 10Y daily (2,520 days) | 410.5 ms | 6.1 ms | **~67×** |
-| Risk Parity | 50 assets | 145.2 ms | 1.8 ms | **~80×** |
+| Monte Carlo VaR / CVaR | 10 assets, 1M paths | ~147 ms | **~29 ms** | **~5×** |
+| Risk Parity (ERC) | 50 assets | ~0.3 ms | **~25 µs** | **~12×** |
+| Walk-Forward Backtest | 10Y daily (2,520 × 10) | ~3.5 ms | **~46 µs** | **~76×** |
+
+Re-run on your machine — absolute times vary by CPU; relative speedups are the signal.
 
 ---
 
@@ -86,7 +89,8 @@ Trade trajectory \(x_t\) minimizing expected cost + \(\lambda \cdot\) variance o
 .
 ├── Cargo.toml
 ├── pyproject.toml           # Maturin Python wheel
-├── main.ipynb               # Empirical / desk-style case study
+├── main.ipynb               # API smoke demo
+├── desk_proof.ipynb         # Real-data desk case study
 ├── src/
 │   ├── lib.rs               # PyO3 entrypoint
 │   ├── stats.rs             # Covariance (Sample, Ledoit-Wolf)
@@ -100,9 +104,11 @@ Trade trajectory \(x_t\) minimizing expected cost + \(\lambda \cdot\) variance o
 │       ├── black_litterman.rs
 │       └── min_cvar.rs
 ├── benches/
-│   └── benchmarks.rs
+│   ├── benchmarks.rs        # Criterion (MC / ERC / walk-forward)
+│   ├── bench_numpy.py       # NumPy wall-clock comparison
+│   └── report_html.py       # Combined HTML report
 └── tests/
-    └── integration_tests.rs
+    └── test_unitaire/
 ```
 
 ---
@@ -128,23 +134,18 @@ import numpy as np
 import quantrisk_rs as qr
 
 returns = np.random.normal(0.0004, 0.012, size=(2520, 10))
-cov = np.cov(returns, rowvar=False) * 252
-mu = np.mean(returns, axis=0) * 252
-weights = np.full(10, 0.1)
+cov = np.cov(returns, rowvar=False)
+mu = returns.mean(axis=0)
+w = np.full(10, 0.1)
 
-mc = qr.monte_carlo_risk(
-    weights=weights,
-    expected_returns=mu,
-    cov_matrix=cov,
-    n_simulations=1_000_000,
-    confidence_level=0.99,
-)
-print(f"99% 1Y VaR:  {mc['var']:.2%}")
-print(f"99% 1Y CVaR: {mc['cvar']:.2%}")
+var, cvar = qr.monte_carlo_var_cvar(w, mu, cov, 1_000_000, 0.99)
+print(f"99% VaR={var:.4%}  CVaR={cvar:.4%}")
 
-# Execution schedule toward a target book (API target)
-# schedule = qr.optimal_execution(target=weights, adv=..., risk_aversion=1e-6)
+ac = qr.almgren_chriss(100_000, 1.0, 20, 0.02, 1e-6, 0.0, 1e-6)
+print("trades sum", ac["trades"].sum())
 ```
+
+Desk-style walkthrough on liquid ETFs: open [`desk_proof.ipynb`](desk_proof.ipynb).
 
 ---
 
