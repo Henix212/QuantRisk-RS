@@ -21,5 +21,5 @@ fn quantrisk_rs(m: &Bound<'_, PyModule>) -> PyResult<()> {
 /// Test hook so integration tests can exercise the `#[pymodule]` entrypoint.
 #[doc(hidden)]
 pub fn load_pymodule_for_test(py: Python<'_>) -> Py<PyModule> {
-    pyo3::wrap_pymodule!(quantrisk_rs)(py)
+    pyo3::wrap_pymodule!(crate::quantrisk_rs)(py)
 }
