@@ -1,7 +1,7 @@
 //! Equal risk contribution (ERC / risk parity) via multiplicative iteration.
 
 use crate::risk::{component_contribution_risk, marginal_contribution_risk, portfolio_vol};
-use crate::types::{MatF, QuantRiskError, Result, VecF};
+use crate::types::{MatF, Result, VecF};
 use crate::utils::{
     check_non_empty_mat, check_positive_f64, check_positive_usize, check_square, normalize_weights,
 };
@@ -31,12 +31,9 @@ pub fn equal_risk_contribution(cov: &MatF, max_iter: usize, tol: f64) -> Result<
         for i in 0..n {
             let rc_i = rc[i];
             max_err = max_err.max((rc_i - target).abs());
-            if rc_i.abs() < tol {
-                return Err(QuantRiskError::InvalidArgument(
-                    "risk contribution near zero; cannot update ERC weights".into(),
-                ));
-            }
-            raw[i] = w[i] * (target / rc_i).powf(DAMP);
+            // Floor RC so hedges (RC ≤ 0) get boosted instead of NaN from √(neg).
+            let denom = rc_i.max(target * 0.05);
+            raw[i] = w[i] * (target / denom).powf(DAMP);
         }
         w = normalize_weights(&raw)?;
         if max_err < tol {
