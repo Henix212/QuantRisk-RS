@@ -50,6 +50,10 @@ htmlcov/
 *.swo
 *~
 
+# Market-data download caches (committed CSVs stay tracked)
+data/.cache/
+.yfinance/
+
 # Misc local
 *.log
 tmp/
