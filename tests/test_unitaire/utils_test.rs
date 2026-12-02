@@ -7,6 +7,7 @@ use quantrisk_rs::utils::{
     check_equal_len_vector, check_indices_in_range, check_len, check_non_empty_mat,
     check_non_empty_slice, check_non_empty_vec, check_non_negative_f64, check_positive_f64,
     check_positive_usize, check_slice_len, check_square, check_weights_cov, ensure_spd,
+    normalize_weights, solve_spd,
 };
 
 #[test]
@@ -302,5 +303,62 @@ fn annualize_cov_mismatch() {
     assert!(matches!(
         annualize_cov(&cov),
         Err(QuantRiskError::DimensionMismatch { .. })
+    ));
+}
+
+#[test]
+fn solve_spd_ok() {
+    // Σ = [[2,1],[1,2]], b = [3,3] → x = [1,1]
+    let cov = MatF::from_row_slice(2, 2, &[2.0, 1.0, 1.0, 2.0]);
+    let rhs = VecF::from_vec(vec![3.0, 3.0]);
+    let x = solve_spd(&cov, &rhs).unwrap();
+    assert!((x[0] - 1.0).abs() < 1e-12);
+    assert!((x[1] - 1.0).abs() < 1e-12);
+}
+
+#[test]
+fn solve_spd_not_spd() {
+    let cov = MatF::from_row_slice(2, 2, &[1.0, 2.0, 0.0, 1.0]);
+    let rhs = VecF::from_vec(vec![1.0, 1.0]);
+    assert!(matches!(
+        solve_spd(&cov, &rhs),
+        Err(QuantRiskError::NotSpd)
+    ));
+}
+
+#[test]
+fn solve_spd_len_mismatch() {
+    let cov = MatF::from_row_slice(2, 2, &[2.0, 1.0, 1.0, 2.0]);
+    let rhs = VecF::from_vec(vec![1.0]);
+    assert!(matches!(
+        solve_spd(&cov, &rhs),
+        Err(QuantRiskError::DimensionMismatch { .. })
+    ));
+}
+
+#[test]
+fn normalize_weights_ok() {
+    let w = VecF::from_vec(vec![2.0, 2.0]);
+    let got = normalize_weights(&w).unwrap();
+    assert!((got[0] - 0.5).abs() < 1e-12);
+    assert!((got[1] - 0.5).abs() < 1e-12);
+    assert!((got.sum() - 1.0).abs() < 1e-12);
+}
+
+#[test]
+fn normalize_weights_sum_near_zero() {
+    let w = VecF::from_vec(vec![1e-20, -1e-20]);
+    assert!(matches!(
+        normalize_weights(&w),
+        Err(QuantRiskError::InvalidArgument(_))
+    ));
+}
+
+#[test]
+fn normalize_weights_empty() {
+    let w = VecF::zeros(0);
+    assert!(matches!(
+        normalize_weights(&w),
+        Err(QuantRiskError::InvalidArgument(_))
     ));
 }
