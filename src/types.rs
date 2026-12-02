@@ -45,3 +45,10 @@ impl From<QuantRiskError> for pyo3::PyErr {
 
 /// Convenience alias for fallible crate operations.
 pub type Result<T> = std::result::Result<T, QuantRiskError>;
+
+/// Backtest Structure for result
+pub struct BacktestResult {
+    pub pnl: VecF,          // T
+    pub turnover: VecF,     // T (0 hors rebalance)
+    pub costs: VecF,        // T
+}
