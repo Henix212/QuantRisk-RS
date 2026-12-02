@@ -201,3 +201,55 @@ pub fn normalize_weights(w: &VecF) -> Result<VecF> {
     }
     Ok(w / s)
 }
+
+/// Inverse of an SPD matrix via Cholesky (column-by-column solves).
+pub fn inv_spd(cov: &MatF) -> Result<MatF> {
+    check_non_empty_mat(cov, "cov")?;
+    check_square(cov)?;
+    ensure_spd(cov)?;
+    let chol = cov.clone().cholesky().ok_or(QuantRiskError::NotSpd)?;
+    let n = cov.nrows();
+    let mut inv = MatF::zeros(n, n);
+    for i in 0..n {
+        let e = VecF::from_fn(n, |j, _| if j == i { 1.0 } else { 0.0 });
+        inv.set_column(i, &chol.solve(&e));
+    }
+    Ok(inv)
+}
+
+/// Euclidean projection onto the probability simplex `{ w ≥ 0, 1ᵀw = 1 }`.
+///
+/// Duchi et al. (2008) sorting algorithm.
+pub fn project_simplex(v: &VecF) -> Result<VecF> {
+    check_non_empty_vec(v)?;
+    let n = v.len();
+    let mut u: Vec<(f64, usize)> = v.iter().copied().enumerate().map(|(i, x)| (x, i)).collect();
+    u.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+
+    let mut cssv = 0.0;
+    let mut rho = 0usize;
+    for (i, &(u_i, _)) in u.iter().enumerate() {
+        cssv += u_i;
+        let t = (cssv - 1.0) / (i as f64 + 1.0);
+        if u_i - t > 0.0 {
+            rho = i;
+        }
+    }
+    let theta = (u.iter().take(rho + 1).map(|(x, _)| x).sum::<f64>() - 1.0) / (rho as f64 + 1.0);
+    let mut w = VecF::zeros(n);
+    for &(u_i, idx) in &u {
+        w[idx] = (u_i - theta).max(0.0);
+    }
+    Ok(w)
+}
+
+/// Ensure matrix `m` (labeled `name`) has shape `nrows × ncols`.
+pub fn check_shape(m: &MatF, nrows: usize, ncols: usize, name: &str) -> Result<()> {
+    if m.nrows() != nrows || m.ncols() != ncols {
+        return Err(QuantRiskError::DimensionMismatch {
+            expected: format!("{name} {nrows}x{ncols}"),
+            got: format!("{name} {}x{}", m.nrows(), m.ncols()),
+        });
+    }
+    Ok(())
+}
