@@ -4,7 +4,10 @@
 
 use crate::backtest;
 use crate::monte_carlo;
+use crate::portfolio::black_litterman;
 use crate::portfolio::markowitz;
+use crate::portfolio::min_cvar as min_cvar_mod;
+use crate::portfolio::risk_parity;
 use crate::risk;
 use crate::types::{MatF, QuantRiskError, VecF};
 use numpy::{PyArray1, PyArray2, PyReadonlyArray1, PyReadonlyArray2, ToPyArray};
@@ -162,6 +165,92 @@ pub fn max_sharpe<'py>(
     Ok(w.as_slice().to_pyarray(py))
 }
 
+/// Equal risk contribution (ERC) weights.
+#[pyfunction]
+pub fn equal_risk_contribution<'py>(
+    py: Python<'py>,
+    cov: PyReadonlyArray2<'_, f64>,
+    max_iter: usize,
+    tol: f64,
+) -> PyResult<Bound<'py, PyArray1<f64>>> {
+    let sigma = to_matf(&cov);
+    let w = risk_parity::equal_risk_contribution(&sigma, max_iter, tol)
+        .map_err(Into::<PyErr>::into)?;
+    Ok(w.as_slice().to_pyarray(py))
+}
+
+/// Equilibrium implied returns \(\pi = \delta \Sigma w_{\mathrm{mkt}}\).
+#[pyfunction]
+pub fn equilibrium_returns<'py>(
+    py: Python<'py>,
+    cov: PyReadonlyArray2<'_, f64>,
+    w_mkt: PyReadonlyArray1<'_, f64>,
+    risk_aversion: f64,
+) -> PyResult<Bound<'py, PyArray1<f64>>> {
+    let sigma = to_matf(&cov);
+    let w = to_vecf(&w_mkt);
+    let pi = black_litterman::equilibrium_returns(&sigma, &w, risk_aversion)
+        .map_err(Into::<PyErr>::into)?;
+    Ok(pi.as_slice().to_pyarray(py))
+}
+
+/// Black–Litterman posterior expected returns.
+#[pyfunction]
+pub fn black_litterman_returns<'py>(
+    py: Python<'py>,
+    pi: PyReadonlyArray1<'_, f64>,
+    cov: PyReadonlyArray2<'_, f64>,
+    p: PyReadonlyArray2<'_, f64>,
+    q: PyReadonlyArray1<'_, f64>,
+    omega: PyReadonlyArray2<'_, f64>,
+    tau: f64,
+) -> PyResult<Bound<'py, PyArray1<f64>>> {
+    let pi_v = to_vecf(&pi);
+    let sigma = to_matf(&cov);
+    let p_m = to_matf(&p);
+    let q_v = to_vecf(&q);
+    let omega_m = to_matf(&omega);
+    let mu = black_litterman::black_litterman_returns(&pi_v, &sigma, &p_m, &q_v, &omega_m, tau)
+        .map_err(Into::<PyErr>::into)?;
+    Ok(mu.as_slice().to_pyarray(py))
+}
+
+/// BL posterior means then max-Sharpe on `cov`.
+#[pyfunction]
+pub fn black_litterman_max_sharpe<'py>(
+    py: Python<'py>,
+    pi: PyReadonlyArray1<'_, f64>,
+    cov: PyReadonlyArray2<'_, f64>,
+    p: PyReadonlyArray2<'_, f64>,
+    q: PyReadonlyArray1<'_, f64>,
+    omega: PyReadonlyArray2<'_, f64>,
+    tau: f64,
+) -> PyResult<Bound<'py, PyArray1<f64>>> {
+    let pi_v = to_vecf(&pi);
+    let sigma = to_matf(&cov);
+    let p_m = to_matf(&p);
+    let q_v = to_vecf(&q);
+    let omega_m = to_matf(&omega);
+    let w = black_litterman::black_litterman_max_sharpe(&pi_v, &sigma, &p_m, &q_v, &omega_m, tau)
+        .map_err(Into::<PyErr>::into)?;
+    Ok(w.as_slice().to_pyarray(py))
+}
+
+/// Long-only min historical CVaR weights (projected gradient on the simplex).
+#[pyfunction]
+pub fn min_cvar<'py>(
+    py: Python<'py>,
+    returns: PyReadonlyArray2<'_, f64>,
+    confidence_level: f64,
+    max_iter: usize,
+    step: f64,
+) -> PyResult<Bound<'py, PyArray1<f64>>> {
+    let r = to_matf(&returns);
+    let w =
+        min_cvar_mod::min_cvar(&r, confidence_level, max_iter, step).map_err(Into::<PyErr>::into)?;
+    Ok(w.as_slice().to_pyarray(py))
+}
+
 /// Walk-forward backtest with linear transaction costs (bps).
 ///
 /// Returns a dict with NumPy arrays `pnl`, `turnover`, `costs` (each length T).
@@ -230,6 +319,11 @@ pub fn register_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(calmar_ratio, m)?)?;
     m.add_function(wrap_pyfunction!(global_min_variance, m)?)?;
     m.add_function(wrap_pyfunction!(max_sharpe, m)?)?;
+    m.add_function(wrap_pyfunction!(equal_risk_contribution, m)?)?;
+    m.add_function(wrap_pyfunction!(equilibrium_returns, m)?)?;
+    m.add_function(wrap_pyfunction!(black_litterman_returns, m)?)?;
+    m.add_function(wrap_pyfunction!(black_litterman_max_sharpe, m)?)?;
+    m.add_function(wrap_pyfunction!(min_cvar, m)?)?;
     m.add_function(wrap_pyfunction!(walk_forward, m)?)?;
     m.add_function(wrap_pyfunction!(echo_vector, m)?)?;
     m.add_function(wrap_pyfunction!(echo_matrix, m)?)?;
