@@ -5,6 +5,13 @@ ROADMAP.md
 /target/
 **/*.rs.bk
 *.pdb
+Cargo.toml.orig
+
+# llvm-cov / profiling (also under target/, kept explicit)
+*.profraw
+*.profdata
+lcov.info
+/coverage/
 
 # Python / uv / maturin
 .venv/
@@ -20,6 +27,8 @@ uv.toml
 .eggs/
 dist/
 build/
+wheels/
+.maturin/
 *.so
 *.dylib
 *.pyd
@@ -28,8 +37,10 @@ build/
 .ruff_cache/
 .tox/
 .coverage
+.coverage.*
 htmlcov/
 .ipynb_checkpoints/
+*.nbconvert.ipynb
 
 # Editors / OS
 .DS_Store
