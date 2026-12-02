@@ -2,6 +2,7 @@
 
 mod backtest_test;
 mod black_litterman_test;
+mod execution_test;
 mod markowitz_test;
 mod min_cvar_test;
 mod monte_carlo_test;
