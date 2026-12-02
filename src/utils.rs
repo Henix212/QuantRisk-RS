@@ -180,3 +180,24 @@ pub fn annualize_cov(cov_daily: &MatF) -> Result<MatF> {
     check_square(cov_daily)?;
     Ok(cov_daily * (TRADING_DAYS as f64))
 }
+
+/// Solve \(\Sigma x = b\) for SPD `cov` via Cholesky (`x = Σ^{-1} b`).
+pub fn solve_spd(cov: &MatF, rhs: &VecF) -> Result<VecF> {
+    check_square(cov)?;
+    check_len(rhs, cov.nrows(), "rhs")?;
+    ensure_spd(cov)?;
+    let chol = cov.clone().cholesky().ok_or(QuantRiskError::NotSpd)?;
+    Ok(chol.solve(rhs))
+}
+
+/// Rescale weights so they sum to 1 (`w / 1ᵀw`). Rejects non-finite or ~0 sum.
+pub fn normalize_weights(w: &VecF) -> Result<VecF> {
+    check_non_empty_vec(w)?;
+    let s = w.sum();
+    if !s.is_finite() || s.abs() < DEFAULT_TOLERANCE {
+        return Err(QuantRiskError::InvalidArgument(
+            "cannot normalize weights: sum is non-finite or ≈ 0".into(),
+        ));
+    }
+    Ok(w / s)
+}
