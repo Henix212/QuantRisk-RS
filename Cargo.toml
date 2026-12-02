@@ -20,8 +20,21 @@ rayon = "1.12"
 [features]
 extension-module = ["pyo3/extension-module"]
 
+[dev-dependencies]
+criterion = { version = "0.5", features = ["html_reports"] }
+
+[[bench]]
+name = "benchmarks"
+harness = false
+
 [profile.release]
 lto = "thin"          # good build-time / perf tradeoff — switch to true when done iterating
 codegen-units = 1     # slower compiles, often faster binaries
 opt-level = 3
 panic = "abort"       # fine for a numerics lib (no heavy unwind)
+
+[profile.bench]
+lto = "thin"
+codegen-units = 1
+opt-level = 3
+
