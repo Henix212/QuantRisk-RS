@@ -3,9 +3,10 @@
 use quantrisk_rs::constant::TRADING_DAYS;
 use quantrisk_rs::types::{MatF, QuantRiskError, VecF};
 use quantrisk_rs::utils::{
-    annualize_cov, annualize_mean, annualize_vol, check_confidence_level, check_len,
-    check_non_empty_mat, check_non_empty_vec, check_positive_f64, check_positive_usize, check_square,
-    check_weights_cov, ensure_spd,
+    annualize_cov, annualize_mean, annualize_vol, check_confidence_level, check_equal_ncols,
+    check_equal_len_vector, check_indices_in_range, check_len, check_non_empty_mat,
+    check_non_empty_slice, check_non_empty_vec, check_non_negative_f64, check_positive_f64,
+    check_positive_usize, check_slice_len, check_square, check_weights_cov, ensure_spd,
 };
 
 #[test]
@@ -155,6 +156,113 @@ fn check_positive_f64_mismatch() {
     ));
     assert!(matches!(
         check_positive_f64(-1.0, "test"),
+        Err(QuantRiskError::InvalidArgument(_))
+    ));
+}
+
+#[test]
+fn check_non_negative_f64_ok() {
+    assert!(matches!(check_non_negative_f64(0.0, "cost_bps"), Ok(())));
+    assert!(matches!(check_non_negative_f64(10.0, "cost_bps"), Ok(())));
+}
+
+#[test]
+fn check_non_negative_f64_mismatch() {
+    assert!(matches!(
+        check_non_negative_f64(-1.0, "cost_bps"),
+        Err(QuantRiskError::InvalidArgument(_))
+    ));
+    assert!(matches!(
+        check_non_negative_f64(f64::NAN, "cost_bps"),
+        Err(QuantRiskError::InvalidArgument(_))
+    ));
+}
+
+#[test]
+fn check_non_empty_slice_ok() {
+    assert!(matches!(
+        check_non_empty_slice(&[0, 2], "rebalance_index"),
+        Ok(())
+    ));
+}
+
+#[test]
+fn check_non_empty_slice_mismatch() {
+    assert!(matches!(
+        check_non_empty_slice(&[], "rebalance_index"),
+        Err(QuantRiskError::InvalidArgument(_))
+    ));
+}
+
+#[test]
+fn check_slice_len_ok() {
+    assert!(matches!(
+        check_slice_len(&[0, 2], 2, "rebalance_index"),
+        Ok(())
+    ));
+}
+
+#[test]
+fn check_slice_len_mismatch() {
+    assert!(matches!(
+        check_slice_len(&[0, 2], 3, "rebalance_index"),
+        Err(QuantRiskError::DimensionMismatch { .. })
+    ));
+}
+
+#[test]
+fn check_indices_in_range_ok() {
+    assert!(matches!(
+        check_indices_in_range(&[0, 2], 4, "rebalance_index"),
+        Ok(())
+    ));
+    assert!(matches!(
+        check_indices_in_range(&[], 4, "rebalance_index"),
+        Ok(())
+    ));
+}
+
+#[test]
+fn check_indices_in_range_mismatch() {
+    assert!(matches!(
+        check_indices_in_range(&[0, 4], 4, "rebalance_index"),
+        Err(QuantRiskError::InvalidArgument(_))
+    ));
+}
+
+#[test]
+fn check_equal_ncols_ok() {
+    let a = MatF::zeros(4, 2);
+    let b = MatF::zeros(3, 2);
+    assert!(matches!(
+        check_equal_ncols(&a, &b, "returns", "weights_schedule"),
+        Ok(())
+    ));
+}
+
+#[test]
+fn check_equal_ncols_mismatch() {
+    let a = MatF::zeros(4, 2);
+    let b = MatF::zeros(3, 3);
+    assert!(matches!(
+        check_equal_ncols(&a, &b, "returns", "weights_schedule"),
+        Err(QuantRiskError::DimensionMismatch { .. })
+    ));
+}
+
+#[test]
+fn check_equal_len_vector_ok() {
+    let a = VecF::zeros(3);
+    let b = VecF::zeros(3);
+    assert!(matches!(check_equal_len_vector(&a, &b), Ok(())));
+}
+
+#[test]
+fn check_equal_len_vector_mismatch() {
+    let a = VecF::zeros(3);
+    let b = VecF::zeros(2);
+    assert!(matches!(
+        check_equal_len_vector(&a, &b),
         Err(QuantRiskError::InvalidArgument(_))
     ));
 }
