@@ -73,11 +73,13 @@ Trade trajectory \(x_t\) minimizing expected cost + \(\lambda \cdot\) variance o
 Measured locally with `make bench` (Rust Criterion, release) and `make bench-py` (NumPy).  
 HTML summary: `make bench-html` → `target/bench-report/index.html`.
 
+**Host:** AMD Ryzen Threadripper PRO 7955WX (16C/32T), 125 GiB RAM, Linux x86_64 · Python 3.13 / NumPy 2.5 · `rustc` 1.100 (2026-12-02).
+
 | Task | Scale | NumPy | QuantRisk-RS (Criterion) | Speedup |
 | :--- | :--- | :---: | :---: | :---: |
-| Monte Carlo VaR / CVaR | 10 assets, 1M paths | ~147 ms | **~29 ms** | **~5×** |
-| Risk Parity (ERC) | 50 assets | ~0.3 ms | **~25 µs** | **~12×** |
-| Walk-Forward Backtest | 10Y daily (2,520 × 10) | ~3.5 ms | **~46 µs** | **~76×** |
+| Monte Carlo VaR / CVaR | 10 assets, 1M paths | 130 ms | **29.0 ms** | **~4.5×** |
+| Risk Parity (ERC) | 50 assets | 0.30 ms | **24.5 µs** | **~12×** |
+| Walk-Forward Backtest | 10Y daily (2,520 × 10) | 3.46 ms | **46.1 µs** | **~75×** |
 
 Re-run on your machine — absolute times vary by CPU; relative speedups are the signal.
 
