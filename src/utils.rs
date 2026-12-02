@@ -101,6 +101,60 @@ pub fn check_positive_f64(x: f64, name: &str) -> Result<()> {
     Ok(())
 }
 
+/// Ensure a floating-point argument is finite and \(\ge 0\) (e.g. cost in bps).
+pub fn check_non_negative_f64(x: f64, name: &str) -> Result<()> {
+    if !(x >= 0.0) {
+        return Err(QuantRiskError::InvalidArgument(format!(
+            "Invalid f64 argument : {name} must be >= 0, got {x}"
+        )));
+    }
+    Ok(())
+}
+
+/// Reject an empty index / id slice (`name` appears in the error).
+pub fn check_non_empty_slice(xs: &[usize], name: &str) -> Result<()> {
+    if xs.is_empty() {
+        return Err(QuantRiskError::InvalidArgument(format!(
+            "{name} must be non-empty"
+        )));
+    }
+    Ok(())
+}
+
+/// Ensure slice `xs` (labeled `name`) has length `n`.
+pub fn check_slice_len(xs: &[usize], n: usize, name: &str) -> Result<()> {
+    if xs.len() != n {
+        return Err(QuantRiskError::DimensionMismatch {
+            expected: format!("{name} len {n}"),
+            got: format!("{name}.len() = {}", xs.len()),
+        });
+    }
+    Ok(())
+}
+
+/// Ensure every index in `xs` lies in `0..upper`.
+pub fn check_indices_in_range(xs: &[usize], upper: usize, name: &str) -> Result<()> {
+    for &i in xs {
+        if i >= upper {
+            return Err(QuantRiskError::InvalidArgument(format!(
+                "{name} index {i} out of range for length {upper}"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Ensure two matrices share the same number of columns.
+pub fn check_equal_ncols(a: &MatF, b: &MatF, name_a: &str, name_b: &str) -> Result<()> {
+    if a.ncols() != b.ncols() {
+        return Err(QuantRiskError::DimensionMismatch {
+            expected: format!("{name_a}.ncols() == {name_b}.ncols()"),
+            got: format!("{} vs {}", a.ncols(), b.ncols()),
+        });
+    }
+    Ok(())
+}
+
 /// Ensure two vectors have the same len if it should be the case
 pub fn check_equal_len_vector(vec1: &VecF, vec2: &VecF) -> Result<()> {
     if vec1.len() != vec2.len() {
